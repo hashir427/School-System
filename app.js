@@ -61,6 +61,7 @@ let session = { role: null, teacherId: null };
 let currentBFormData = { url: "", name: "" };
 let pendingRecoveryEmail = "";
 let editingSubjectName = null;
+let isResultRegisterOpen = false;
 
 function defaultDB() {
   return {
@@ -825,6 +826,7 @@ function applyMarksRoleState() {
 
 function unlockDashboard(role, teacherId) {
   session = { role, teacherId };
+  isResultRegisterOpen = false;
   $("loginView").classList.add("d-none");
   $("appView").classList.remove("d-none");
 
@@ -1629,7 +1631,7 @@ function renderStudentAttendance() {
 }
 
 // ========================================================
-// TERM / ANNUAL RESULTS, AUTO TEACHER & BULK / SINGLE CARDS
+// TERM / ANNUAL RESULTS, PENDING TRACKER & REPORT CARDS
 // ========================================================
 function getSelectedExamTerm() {
   return $("mkExamTermSelect")?.value || "Annual Exam";
@@ -1682,16 +1684,78 @@ function calculateGrade(pct) {
   return { grade: "Fail", badge: "bg-danger" };
 }
 
+function setResultRegisterVisibility(open) {
+  isResultRegisterOpen = !!open;
+  const wrap = $("classResultBodyWrap");
+  const btn = $("toggleResultRegisterBtn");
+  const count = $("classResultCountBadge")?.textContent || "0";
+
+  if (wrap) {
+    wrap.classList.toggle("d-none", !isResultRegisterOpen);
+  }
+  if (btn) {
+    btn.innerHTML = isResultRegisterOpen
+      ? `<i class="bi bi-eye-slash-fill me-1"></i>Hide Register (<span id="classResultCountBadge">${count}</span>)`
+      : `<i class="bi bi-eye-fill me-1"></i>Show Register (<span id="classResultCountBadge">${count}</span>)`;
+  }
+}
+
 function initMarksAndReportCard() {
   $("mkExamTermSelect")?.addEventListener("change", () => {
     resetMarkEditMode();
-    renderSelectedStudentMarks();
-    renderClassResultRegister();
+    refreshMarksStudentList();
   });
 
-  $("mkClassFilter")?.addEventListener("change", refreshMarksStudentList);
-  $("mkSectionFilter")?.addEventListener("change", refreshMarksStudentList);
-  $("mkSearchInput")?.addEventListener("input", refreshMarksStudentList);
+  $("mkClassFilter")?.addEventListener("change", () => {
+    if ($("mkClassFilter").value) setResultRegisterVisibility(true);
+    refreshMarksStudentList();
+  });
+
+  $("mkSectionFilter")?.addEventListener("change", () => {
+    if ($("mkSectionFilter").value) setResultRegisterVisibility(true);
+    refreshMarksStudentList();
+  });
+
+  $("mkStatusFilter")?.addEventListener("change", () => {
+    if ($("mkStatusFilter").value !== "all") setResultRegisterVisibility(true);
+    refreshMarksStudentList();
+  });
+
+  $("mkSearchInput")?.addEventListener("input", () => {
+    if ($("mkSearchInput").value.trim()) setResultRegisterVisibility(true);
+    refreshMarksStudentList();
+  });
+
+  $("toggleResultRegisterBtn")?.addEventListener("click", () => {
+    setResultRegisterVisibility(!isResultRegisterOpen);
+  });
+
+  $("mkNextPendingBtn")?.addEventListener("click", () => {
+    const term = getSelectedExamTerm();
+    const baseStudents = getBaseFilteredStudentsForMarks();
+    const pendingStudents = baseStudents.filter((s) => getStudentTermMarks(s.id, term).length === 0);
+
+    if (!pendingStudents.length) {
+      return showToast(`Shabash! Is class/filter mein tamam students ka ${term} result complete hai.`, "success");
+    }
+
+    const currentSid = $("mkStudentSelect")?.value;
+    const curIdx = pendingStudents.findIndex((s) => s.id === currentSid);
+    const nextStd = pendingStudents[(curIdx + 1) % pendingStudents.length];
+
+    if ($("mkStatusFilter") && $("mkStatusFilter").value === "completed") {
+      $("mkStatusFilter").value = "pending";
+      refreshMarksStudentList();
+    }
+
+    if ($("mkStudentSelect")) {
+      $("mkStudentSelect").value = nextStd.id;
+      resetMarkEditMode();
+      renderSelectedStudentMarks();
+      $("mkObtainInput")?.focus();
+      showToast(`Pending Student: ${nextStd.fullName} (Roll #${nextStd.rollNumber}) load ho gaya!`, "warning");
+    }
+  });
 
   $("mkStudentSelect")?.addEventListener("change", () => {
     resetMarkEditMode();
@@ -1747,8 +1811,7 @@ function initMarksAndReportCard() {
       wasEdit ? `${subject} (${term}) ke marks update ho gaye!` : `${subject} (${term}) ke marks save ho gaye!`,
       "success"
     );
-    renderSelectedStudentMarks();
-    renderClassResultRegister();
+    refreshMarksStudentList();
   });
 
   $("mkMarksBody")?.addEventListener("click", (e) => {
@@ -1791,8 +1854,7 @@ function initMarksAndReportCard() {
       setStudentTermMarks(sid, term, entries);
       saveDB();
       resetMarkEditMode();
-      renderSelectedStudentMarks();
-      renderClassResultRegister();
+      refreshMarksStudentList();
     }
   });
 
@@ -1804,8 +1866,7 @@ function initMarksAndReportCard() {
       setStudentTermMarks(sid, term, []);
       saveDB();
       resetMarkEditMode();
-      renderSelectedStudentMarks();
-      renderClassResultRegister();
+      refreshMarksStudentList();
     }
   });
 
@@ -1867,7 +1928,7 @@ function resetMarkEditMode() {
   $("cancelEditMarkBtn")?.classList.add("d-none");
 }
 
-function getFilteredStudentsForMarks() {
+function getBaseFilteredStudentsForMarks() {
   const teacher = getActiveTeacher();
   const fClass = teacher ? teacher.assignedClass : ($("mkClassFilter")?.value || "");
   const fSec = teacher ? teacher.assignedSection : ($("mkSectionFilter")?.value || "");
@@ -1883,18 +1944,55 @@ function getFilteredStudentsForMarks() {
   });
 }
 
+function getFilteredStudentsForMarks() {
+  const term = getSelectedExamTerm();
+  const statusFilter = $("mkStatusFilter")?.value || "all";
+  const base = getBaseFilteredStudentsForMarks();
+
+  return base.filter((s) => {
+    const hasMarks = getStudentTermMarks(s.id, term).length > 0;
+    if (statusFilter === "pending") return !hasMarks;
+    if (statusFilter === "completed") return hasMarks;
+    return true;
+  });
+}
+
 function refreshMarksStudentList() {
   const sel = $("mkStudentSelect");
   if (!sel) return;
 
+  const term = getSelectedExamTerm();
   const prevSid = sel.value;
+  const baseList = getBaseFilteredStudentsForMarks();
   const list = getFilteredStudentsForMarks();
 
+  const pendingTotal = baseList.filter((s) => getStudentTermMarks(s.id, term).length === 0).length;
+  const completedTotal = baseList.length - pendingTotal;
+
+  if ($("mkPendingBtnCount")) $("mkPendingBtnCount").textContent = pendingTotal;
+  if ($("mkGlobalPendingBadge")) {
+    if (pendingTotal > 0) {
+      $("mkGlobalPendingBadge").classList.remove("d-none");
+      $("mkGlobalPendingBadge").innerHTML = `<i class="bi bi-hourglass-split me-1"></i>Pending: ${pendingTotal}`;
+    } else {
+      $("mkGlobalPendingBadge").classList.add("d-none");
+    }
+  }
+  if ($("classResultPendingBadge")) $("classResultPendingBadge").textContent = `Pending: ${pendingTotal}`;
+  if ($("classResultDoneBadge")) $("classResultDoneBadge").textContent = `Completed: ${completedTotal}`;
+  if ($("bulkDownloadPdfBtn")) {
+    $("bulkDownloadPdfBtn").classList.toggle("d-none", completedTotal === 0);
+  }
+
   if (!list.length) {
-    sel.innerHTML = `<option value="">No students found</option>`;
+    sel.innerHTML = `<option value="">No students found in this filter</option>`;
   } else {
     sel.innerHTML = list
-      .map((s) => `<option value="${esc(s.id)}">${esc(s.fullName)} (Roll: ${esc(s.rollNumber)} | ${esc(s.class)}-${esc(s.section)})</option>`)
+      .map((s) => {
+        const isDone = getStudentTermMarks(s.id, term).length > 0;
+        const statusTag = isDone ? "✅" : "⏳";
+        return `<option value="${esc(s.id)}">${statusTag} ${esc(s.fullName)} (Roll: ${esc(s.rollNumber)} | ${esc(s.class)}-${esc(s.section)})</option>`;
+      })
       .join("");
     if (list.some((s) => s.id === prevSid)) {
       sel.value = prevSid;
@@ -1918,9 +2016,11 @@ function renderSelectedStudentMarks() {
   const tbody = $("mkMarksBody");
   const tfoot = $("mkMarksFoot");
   const subSel = $("mkSubjectSelect");
+  const statusHint = $("mkStudentStatusHint");
 
   if (!std) {
     $("mkSelectedStudentInfo").textContent = "Student select karein";
+    if (statusHint) statusHint.textContent = "";
     tbody.innerHTML = `<tr><td colspan="5" class="empty">Pehle student select karein.</td></tr>`;
     tfoot?.classList.add("d-none");
     $("clearStudentMarksBtn")?.classList.add("d-none");
@@ -1937,9 +2037,19 @@ function renderSelectedStudentMarks() {
   }
 
   const autoTeacher = getAssignedTeacherName(std.class, std.section);
+  const entries = getStudentTermMarks(sid, term);
+
+  if (statusHint) {
+    if (entries.length === 0) {
+      statusHint.className = "d-block mt-1 fw-semibold text-warning small";
+      statusHint.innerHTML = `<i class="bi bi-hourglass-split me-1"></i>Status: Pending — Is student ke ${esc(term)} ke marks abhi enter nahi hoye.`;
+    } else {
+      statusHint.className = "d-block mt-1 fw-semibold text-success small";
+      statusHint.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i>Status: Completed (${entries.length} Subjects Entered)`;
+    }
+  }
 
   $("mkSelectedStudentInfo").textContent = `${std.fullName} — ${std.class} (${std.section}) | Teacher: ${autoTeacher} | ${term}`;
-  const entries = getStudentTermMarks(sid, term);
   const enteredNames = entries
     .filter((m) => !editingSubjectName || m.subject.toLowerCase() !== editingSubjectName.toLowerCase())
     .map((m) => m.subject.toLowerCase());
@@ -2008,7 +2118,7 @@ function renderClassResultRegister() {
 
   const students = getFilteredStudentsForMarks();
   if ($("classResultCountBadge")) {
-    $("classResultCountBadge").textContent = `${students.length} Students`;
+    $("classResultCountBadge").textContent = `${students.length}`;
   }
 
   if (!students.length) {
@@ -2028,7 +2138,7 @@ function renderClassResultRegister() {
         sumTot += Number(m.total);
       });
       const pct = sumTot > 0 ? ((sumObt / sumTot) * 100).toFixed(1) : "-";
-      const gInfo = subCount > 0 ? calculateGrade(pct) : { grade: "Pending", badge: "bg-secondary" };
+      const gInfo = subCount > 0 ? calculateGrade(pct) : { grade: "⏳ Pending", badge: "bg-warning text-dark" };
 
       return `
       <tr>
@@ -2036,16 +2146,16 @@ function renderClassResultRegister() {
         <td class="fw-bold">${esc(s.fullName)}</td>
         <td>${esc(s.class)}-${esc(s.section)}</td>
         <td><span class="text-info fw-semibold">${esc(teacherName)}</span></td>
-        <td>${subCount} Subjects</td>
+        <td>${subCount > 0 ? `${subCount} Subjects` : `<span class="text-secondary">0 Subjects</span>`}</td>
         <td>${subCount > 0 ? `<strong>${sumObt}</strong> / ${sumTot}` : "-"}</td>
         <td class="fw-bold">${subCount > 0 ? `${pct}%` : "-"}</td>
         <td><span class="badge ${gInfo.badge}">${esc(gInfo.grade)}</span></td>
         <td class="text-nowrap">
-          <button type="button" class="btn btn-sm btn-outline-warning btn-res-edit me-1" data-sid="${esc(s.id)}" title="Add / Update Result">
-            <i class="bi bi-pencil-square"></i> Update
+          <button type="button" class="btn btn-sm ${subCount === 0 ? "btn-warning text-dark fw-bold" : "btn-outline-warning"} btn-res-edit me-1" data-sid="${esc(s.id)}" title="Add / Update Result">
+            <i class="bi bi-pencil-square"></i> ${subCount === 0 ? "Add Marks" : "Update"}
           </button>
           <button type="button" class="btn btn-sm btn-outline-primary btn-res-view me-1" data-sid="${esc(s.id)}" title="View / Print PDF Report Card" ${subCount === 0 ? "disabled" : ""}>
-            <i class="bi bi-file-earmark-pdf-fill"></i> View/PDF
+            <i class="bi bi-file-earmark-pdf-fill"></i> PDF
           </button>
           <button type="button" class="btn btn-sm btn-outline-info btn-res-png" data-sid="${esc(s.id)}" title="Download PNG Image" ${subCount === 0 ? "disabled" : ""}>
             <i class="bi bi-image"></i> PNG
@@ -2225,7 +2335,7 @@ function buildReportCardSheetHTML(std, term, entries) {
 
 function exportBulkReportCardsPDF() {
   const term = getSelectedExamTerm();
-  const students = getFilteredStudentsForMarks();
+  const students = getBaseFilteredStudentsForMarks();
   const readyCards = students
     .map((s) => ({ std: s, entries: getStudentTermMarks(s.id, term) }))
     .filter((item) => item.entries.length > 0);
