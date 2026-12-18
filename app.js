@@ -1779,6 +1779,19 @@ function initMarksAndReportCard() {
     const term = getSelectedExamTerm();
     if (!sid) return showToast("Pehle student select karein.", "danger");
 
+    const std = db.students.find((s) => s.id === sid);
+    if (!std) return showToast("Student record nahi mila.", "danger");
+
+    // Ensure teacher sirf apni class ke student ke marks save kare
+    const activeTeacher = getActiveTeacher();
+    if (activeTeacher) {
+      const sameClass = String(std.class).trim().toLowerCase() === String(activeTeacher.assignedClass).trim().toLowerCase();
+      const sameSec = String(std.section).trim().toLowerCase() === String(activeTeacher.assignedSection).trim().toLowerCase();
+      if (!sameClass || !sameSec) {
+        return showToast("Access Denied: Aap sirf apni assigned class ke marks add kar sakte hain.", "danger");
+      }
+    }
+
     let subject = $("mkSubjectSelect").value;
     if (subject === "__CUSTOM__") {
       subject = $("mkCustomSubjectInput").value.trim();
@@ -2036,6 +2049,19 @@ function renderSelectedStudentMarks() {
     return;
   }
 
+  // SECURITY CHECK: Agar Teacher login hai to sirf apni class ka student load ho
+  const activeTeacher = getActiveTeacher();
+  if (activeTeacher) {
+    const sameClass = String(std.class).trim().toLowerCase() === String(activeTeacher.assignedClass).trim().toLowerCase();
+    const sameSec = String(std.section).trim().toLowerCase() === String(activeTeacher.assignedSection).trim().toLowerCase();
+    if (!sameClass || !sameSec) {
+      $("mkSelectedStudentInfo").textContent = "Access Denied: Yeh student aapki class ka nahi hai.";
+      tbody.innerHTML = `<tr><td colspan="5" class="empty">Sirf apni class (${esc(activeTeacher.assignedClass)}-${esc(activeTeacher.assignedSection)}) ke students ke marks enter karein.</td></tr>`;
+      tfoot?.classList.add("d-none");
+      return;
+    }
+  }
+
   const autoTeacher = getAssignedTeacherName(std.class, std.section);
   const entries = getStudentTermMarks(sid, term);
 
@@ -2050,17 +2076,22 @@ function renderSelectedStudentMarks() {
   }
 
   $("mkSelectedStudentInfo").textContent = `${std.fullName} — ${std.class} (${std.section}) | Teacher: ${autoTeacher} | ${term}`;
+
+  // Sirf ISI selected student (aur usi account/class) ke entered subjects dropdown se hatenge
   const enteredNames = entries
     .filter((m) => !editingSubjectName || m.subject.toLowerCase() !== editingSubjectName.toLowerCase())
     .map((m) => m.subject.toLowerCase());
 
-  const boardSubs = getSubjectsForClass(std.class);
+  // Teacher ho to strictly teacher ki assignedClass ke subjects, warna student ki class ke subjects
+  const targetClassForSubjects = activeTeacher ? activeTeacher.assignedClass : std.class;
+  const boardSubs = getSubjectsForClass(targetClassForSubjects);
   const remaining = boardSubs.filter((sub) => !enteredNames.includes(sub.toLowerCase()));
+
   subSel.innerHTML =
     remaining.map((sub) => `<option value="${esc(sub)}">${esc(sub)}</option>`).join("") +
     `<option value="__CUSTOM__">+ Custom Subject...</option>`;
 
-  $("mkSubjectHint").textContent = `${remaining.length} subjects baqi hain (${std.class} — ${term}).`;
+  $("mkSubjectHint").textContent = `${remaining.length} subjects baqi hain (${targetClassForSubjects} — ${term}).`;
   $("mkCustomSubjectWrap")?.classList.toggle("d-none", subSel.value !== "__CUSTOM__");
 
   const meta = getStudentTermMeta(sid, term);
