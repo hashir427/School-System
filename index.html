@@ -251,12 +251,10 @@
   <main class="app-main">
     <div class="container-xl px-0">
       <div class="tab-content">
-      <!-- HOME TAB (ADMIN DASHBOARD OR TEACHER WORKSPACE) -->
+      <!-- HOME TAB -->
       <div class="tab-pane fade show active" id="tabDash">
 
-        <!-- ====================================================
-             VIEW A: PRINCIPAL / ADMIN DASHBOARD (HIDDEN FOR TEACHERS)
-             ==================================================== -->
+        <!-- VIEW A: PRINCIPAL / ADMIN DASHBOARD -->
         <div id="adminDashView">
           <div class="hero-welcome mb-3">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -347,11 +345,8 @@
           </div>
         </div>
 
-        <!-- ====================================================
-             VIEW B: DEDICATED TEACHER WORKSPACE (SHOWN FOR TEACHERS)
-             ==================================================== -->
+        <!-- VIEW B: DEDICATED TEACHER WORKSPACE -->
         <div id="teacherHomeView" class="d-none">
-          <!-- Welcome Header + Compact Unique GPS Punch Pill -->
           <div class="teacher-hero mb-3">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
               <div>
@@ -360,7 +355,6 @@
                 <div class="small text-light opacity-75 mt-1" id="thAssignedBadge">Class Incharge</div>
               </div>
 
-              <!-- Compact Unique GPS Punch Pill Widget -->
               <div id="teacherPunchPill" class="teacher-punch-pill">
                 <span class="punch-dot"></span>
                 <div class="punch-meta">
@@ -374,7 +368,6 @@
             </div>
           </div>
 
-          <!-- 4 Quick Action Cards for Teacher -->
           <div class="row g-2 g-md-3 mb-3">
             <div class="col-6 col-lg-3">
               <button type="button" class="quick-action-card" data-jump-tab="#tabSAtt">
@@ -414,7 +407,6 @@
             </div>
           </div>
 
-          <!-- My Class Only Summary Cards -->
           <div class="row g-2 g-md-3 mb-3">
             <div class="col-4">
               <div class="card-s kpi k1">
@@ -439,7 +431,6 @@
             </div>
           </div>
 
-          <!-- My Class Today's Absentees Only -->
           <div class="card-s">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h5 class="mb-0"><i class="bi bi-journal-check text-warning me-2"></i>My Class Today's Absentees</h5>
@@ -451,7 +442,7 @@
 
       </div>
 
-      <!-- ADMISSION -->
+      <!-- ADMISSION (NO MANDATORY FIELDS + FIXED PHONE FORMAT) -->
       <div class="tab-pane fade" id="tabAdmit">
         <form id="admitForm" class="card-s" novalidate>
           <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -468,24 +459,27 @@
           </div>
 
           <div class="row g-2 g-md-3">
-            <div class="col-md-6"><label class="form-label">Full name *</label><input name="fullName" class="form-control" required></div>
-            <div class="col-md-6"><label class="form-label">Father's name *</label><input name="fatherName" class="form-control" required></div>
-            <div class="col-6 col-md-3"><label class="form-label">Roll number *</label><input name="rollNumber" class="form-control" required></div>
-            <div class="col-6 col-md-3"><label class="form-label">Class *</label><select name="class" id="admitClass" class="form-select std-class-sel" required></select></div>
-            <div class="col-6 col-md-3"><label class="form-label">Section *</label><select name="section" id="admitSection" class="form-select std-sec-sel" required></select></div>
+            <div class="col-md-6"><label class="form-label">Full name</label><input name="fullName" class="form-control"></div>
+            <div class="col-md-6"><label class="form-label">Father's name</label><input name="fatherName" class="form-control"></div>
+            <div class="col-6 col-md-3"><label class="form-label">Roll number</label><input name="rollNumber" class="form-control"></div>
+            <div class="col-6 col-md-3"><label class="form-label">Class</label><select name="class" id="admitClass" class="form-select std-class-sel"></select></div>
+            <div class="col-6 col-md-3"><label class="form-label">Section</label><select name="section" id="admitSection" class="form-select std-sec-sel"></select></div>
             <div class="col-6 col-md-3">
-              <label class="form-label">B-Form / CNIC *</label>
-              <input id="admitBFormInput" name="bFormNumber" class="form-control bform-auto-dash" placeholder="00000-0000000-0" maxlength="15" inputmode="numeric" pattern="[0-9]{5}-[0-9]{7}-[0-9]{1}" required>
+              <label class="form-label">B-Form / CNIC</label>
+              <input id="admitBFormInput" name="bFormNumber" class="form-control bform-auto-dash" placeholder="00000-0000000-0" maxlength="15" inputmode="numeric">
               <small id="bFormDupAlert" class="text-danger fw-bold d-none mt-1"><i class="bi bi-exclamation-octagon-fill me-1"></i>Already registered!</small>
             </div>
-            <div class="col-md-4"><label class="form-label">Contact number *</label><input name="phone" type="tel" class="form-control" required></div>
             <div class="col-md-4">
-              <label class="form-label">Date of birth *</label>
-              <input id="admitDob" name="dob" type="date" class="form-control" required>
+              <label class="form-label">Contact number</label>
+              <input id="admitPhoneInput" name="phone" type="tel" class="form-control phone-auto-dash" placeholder="0300-0000000" maxlength="12" inputmode="numeric">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Date of birth</label>
+              <input id="admitDob" name="dob" type="date" class="form-control">
               <div id="ageWarning" class="text-warning small mt-1 d-none fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Age 4 saal se kam hai (<span id="calcAgeText"></span>).</div>
             </div>
             <div class="col-md-4"><label class="form-label">B-Form file (JPG, PNG, PDF)</label><input id="bFormFile" type="file" class="form-control" accept=".jpg,.jpeg,.png,.pdf"></div>
-            <div class="col-12"><label class="form-label">Address *</label><textarea name="address" rows="2" class="form-control" required></textarea></div>
+            <div class="col-12"><label class="form-label">Address</label><textarea name="address" rows="2" class="form-control"></textarea></div>
           </div>
           <button id="admitBtn" class="btn btn-chalk mt-3 px-4 py-2"><i class="bi bi-check-lg me-1"></i>Admit Student</button>
         </form>
@@ -552,7 +546,7 @@
         </div>
       </div>
 
-      <!-- UPGRADED RESULTS & REPORT CARD MANAGEMENT WITH PENDING TRACKING -->
+      <!-- RESULTS & REPORT CARD MANAGEMENT -->
       <div class="tab-pane fade" id="tabMarks">
         <div class="card-s mb-3">
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
@@ -704,7 +698,6 @@
             </div>
           </div>
 
-          <!-- COLLAPSIBLE / CLEAN CLASS RESULT SHEET -->
           <div class="col-12">
             <div class="card-s">
               <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -800,7 +793,7 @@
 <!-- Hidden Container for Multi-Student Bulk PDF Printing -->
 <div id="bulkPrintContainer" class="d-none"></div>
 
-<!-- Quick Faculty & Staff Attendance Modal (From Dashboard KPI Icons) -->
+<!-- Quick Faculty & Staff Attendance Modal -->
 <div class="modal fade" id="facultyQuickModal" tabindex="-1">
   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
@@ -985,16 +978,19 @@
         <div class="col-12">
           <div id="editTeacherStatusBanner" class="alert py-2 px-3 mb-0 small fw-semibold" role="alert"></div>
         </div>
-        <div class="col-md-6"><label class="form-label">Full name</label><input id="editFullName" name="fullName" class="form-control" required></div>
-        <div class="col-md-6"><label class="form-label">Father's name</label><input id="editFatherName" name="fatherName" class="form-control" required></div>
-        <div class="col-md-3"><label class="form-label">Roll number</label><input id="editRollNumber" name="rollNumber" class="form-control" required></div>
-        <div class="col-md-3"><label class="form-label">Class</label><select id="editClass" name="class" class="form-select std-class-sel" required></select></div>
-        <div class="col-md-3"><label class="form-label">Section</label><select id="editSection" name="section" class="form-select std-sec-sel" required></select></div>
-        <div class="col-md-3"><label class="form-label">Date of birth</label><input id="editDob" name="dob" type="date" class="form-control" required></div>
-        <div class="col-md-6"><label class="form-label">Phone</label><input id="editPhone" name="phone" class="form-control" required></div>
+        <div class="col-md-6"><label class="form-label">Full name</label><input id="editFullName" name="fullName" class="form-control"></div>
+        <div class="col-md-6"><label class="form-label">Father's name</label><input id="editFatherName" name="fatherName" class="form-control"></div>
+        <div class="col-md-3"><label class="form-label">Roll number</label><input id="editRollNumber" name="rollNumber" class="form-control"></div>
+        <div class="col-md-3"><label class="form-label">Class</label><select id="editClass" name="class" class="form-select std-class-sel"></select></div>
+        <div class="col-md-3"><label class="form-label">Section</label><select id="editSection" name="section" class="form-select std-sec-sel"></select></div>
+        <div class="col-md-3"><label class="form-label">Date of birth</label><input id="editDob" name="dob" type="date" class="form-control"></div>
         <div class="col-md-6">
-          <label class="form-label">B-Form / CNIC (Unique) *</label>
-          <input id="editBFormNumber" name="bFormNumber" class="form-control bform-auto-dash" placeholder="00000-0000000-0" maxlength="15" inputmode="numeric" pattern="[0-9]{5}-[0-9]{7}-[0-9]{1}" required>
+          <label class="form-label">Phone</label>
+          <input id="editPhone" name="phone" type="tel" class="form-control phone-auto-dash" placeholder="0300-0000000" maxlength="12" inputmode="numeric">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">B-Form / CNIC (Unique)</label>
+          <input id="editBFormNumber" name="bFormNumber" class="form-control bform-auto-dash" placeholder="00000-0000000-0" maxlength="15" inputmode="numeric">
         </div>
         <div class="col-12">
           <label class="form-label">Update B-Form Document (JPG, PNG, PDF)</label>
@@ -1031,7 +1027,7 @@
           </div>
           <small class="text-secondary">Teacher is 4-digit code se apna account open karega.</small>
         </div>
-        <div class="col-6"><label class="form-label">Phone</label><input name="phone" class="form-control" placeholder="Phone number"></div>
+        <div class="col-6"><label class="form-label">Phone</label><input name="phone" type="tel" class="form-control phone-auto-dash" placeholder="0300-0000000" maxlength="12" inputmode="numeric"></div>
         <div class="col-6"><label class="form-label">Email</label><input name="email" type="email" class="form-control" placeholder="Email address"></div>
       </div>
       <div class="modal-footer">
@@ -1064,7 +1060,7 @@
           </div>
           <small class="text-secondary">Admin yahan se teacher ka PIN reset ya change kar sakta hai.</small>
         </div>
-        <div class="col-6"><label class="form-label">Phone</label><input id="editTPhone" name="phone" class="form-control"></div>
+        <div class="col-6"><label class="form-label">Phone</label><input id="editTPhone" name="phone" type="tel" class="form-control phone-auto-dash" placeholder="0300-0000000" maxlength="12" inputmode="numeric"></div>
         <div class="col-6"><label class="form-label">Email</label><input id="editTEmail" type="email" name="email" class="form-control"></div>
       </div>
       <div class="modal-footer">
@@ -1077,7 +1073,7 @@
 
 <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts"></div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script type="module" src="app.js?v=27"></script>
+<script type="module" src="app.js?v=28"></script>
 <script>
   document.addEventListener("DOMContentLoaded", () => {
     const shell = document.getElementById("appShell");
