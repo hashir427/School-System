@@ -10,7 +10,7 @@ const LINKED_EMAIL_KEY = "ggps_linked_email_v1";
 const STORE_PREFIX = "ggps_sawarcup_db_v16_";
 
 const CLASSES = [
-  "Nursery", "Prep", "Class 1", "Class 2", "Class 3",
+  "ECE", "Nursery", "Prep", "Class 1", "Class 2", "Class 3",
   "Class 4", "Class 5", "Class 6", "Class 7", "Class 8",
   "Class 9", "Class 10"
 ];
@@ -299,6 +299,12 @@ function formatBFormDigits(val) {
   return `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12)}`;
 }
 
+function formatPhoneDigits(val) {
+  const digits = String(val || "").replace(/\D/g, "").slice(0, 11);
+  if (digits.length <= 4) return digits;
+  return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+}
+
 function calcAgeDetails(dobStr) {
   if (!dobStr) return { years: 0, text: "-" };
   const dob = new Date(dobStr);
@@ -385,6 +391,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   initAuthSystem();
   initTeacherQuickActions();
   initBFormAutoDash();
+  initPhoneAutoDash();
   initAdmission();
   initDirectory();
   initStudentAttendance();
@@ -952,7 +959,17 @@ function initBFormAutoDash() {
 }
 
 // ========================================================
-// TEACHER WORKSPACE RENDERER (NO PRINCIPAL DASHBOARD)
+// PHONE AUTO-DASH (0300-0000000)
+// ========================================================
+function initPhoneAutoDash() {
+  document.addEventListener("input", (e) => {
+    if (!e.target.classList.contains("phone-auto-dash")) return;
+    e.target.value = formatPhoneDigits(e.target.value);
+  });
+}
+
+// ========================================================
+// TEACHER WORKSPACE RENDERER
 // ========================================================
 function renderTeacherWorkspace() {
   const teacher = getActiveTeacher();
@@ -1222,7 +1239,7 @@ $("refreshDashBtn")?.addEventListener("click", async () => {
 });
 
 // ========================================================
-// STUDENT ADMISSION (BLOCKED IF NO TEACHER ASSIGNED TO CLASS)
+// STUDENT ADMISSION (NO MANDATORY FIELDS, TEACHER CHECK KEPT)
 // ========================================================
 function initAdmission() {
   $("admitClass")?.addEventListener("change", updateAdmissionTeacherStatus);
@@ -1247,15 +1264,17 @@ function initAdmission() {
     const teacher = getActiveTeacher();
     const fd = new FormData(e.target);
 
-    const fullName = fd.get("fullName").trim();
-    const fatherName = fd.get("fatherName").trim();
-    const rollNumber = fd.get("rollNumber").trim();
+    const fullName = (fd.get("fullName") || "").trim();
+    const fatherName = (fd.get("fatherName") || "").trim();
+    const rollNumber = (fd.get("rollNumber") || "").trim();
     const cls = teacher ? teacher.assignedClass : $("admitClass").value;
     const section = teacher ? teacher.assignedSection : $("admitSection").value;
-    const bFormNumber = formatBFormDigits(fd.get("bFormNumber"));
-    const phone = fd.get("phone").trim();
-    const dob = fd.get("dob");
-    const address = fd.get("address").trim();
+    const rawBForm = (fd.get("bFormNumber") || "").trim();
+    const bFormNumber = rawBForm ? formatBFormDigits(rawBForm) : "";
+    const rawPhone = (fd.get("phone") || "").trim();
+    const phone = rawPhone ? formatPhoneDigits(rawPhone) : "";
+    const dob = (fd.get("dob") || "").trim();
+    const address = (fd.get("address") || "").trim();
 
     const assignedTch = getAssignedTeacher(cls, section);
     if (!assignedTch) {
@@ -1263,14 +1282,19 @@ function initAdmission() {
       return showToast(`Admission Blocked: ${cls} (${section}) ko abhi koi teacher assign nahi hoa! Pehle teacher assign karein.`, "danger");
     }
 
-    if (!fullName || !fatherName || !rollNumber || !bFormNumber || !phone || !dob || !address) {
-      return showToast("Tamam zaroori (*) fields fill karein.", "danger");
+    // B-Form sirf tab validate hoga jab user ne type kiya ho (mandatory nahi hai)
+    if (bFormNumber) {
+      if (!/^\d{5}-\d{7}-\d{1}$/.test(bFormNumber)) {
+        return showToast("B-Form number 13 digits (00000-0000000-0) hona chahiye.", "danger");
+      }
+      if (db.students.some((s) => s.bFormNumber === bFormNumber)) {
+        return showToast("Yeh B-Form number pehle se maujood hai!", "danger");
+      }
     }
-    if (!/^\d{5}-\d{7}-\d{1}$/.test(bFormNumber)) {
-      return showToast("B-Form number 13 digits (00000-0000000-0) hona chahiye.", "danger");
-    }
-    if (db.students.some((s) => s.bFormNumber === bFormNumber)) {
-      return showToast("Yeh B-Form number pehle se maujood hai!", "danger");
+
+    // Phone sirf tab validate hoga jab user ne type kiya ho (mandatory nahi hai)
+    if (phone && !/^\d{4}-\d{7}$/.test(phone)) {
+      return showToast("Contact number 11 digits (0300-0000000) hona chahiye.", "danger");
     }
 
     let bFormDoc = "";
@@ -1286,15 +1310,15 @@ function initAdmission() {
 
     const student = {
       id: "std_" + Date.now(),
-      fullName,
-      fatherName,
-      rollNumber,
+      fullName: fullName || "-",
+      fatherName: fatherName || "-",
+      rollNumber: rollNumber || "-",
       class: cls,
       section,
       bFormNumber,
-      phone,
+      phone: phone || "-",
       dob,
-      address,
+      address: address || "-",
       bFormDoc,
       bFormDocType,
       createdAt: todayStr()
@@ -1307,7 +1331,7 @@ function initAdmission() {
 
     $("ageWarning")?.classList.add("d-none");
     $("bFormDupAlert")?.classList.add("d-none");
-    showToast(`${fullName} (${cls}-${section}) save ho gaya!`, "success");
+    showToast(`${student.fullName} (${cls}-${section}) save ho gaya!`, "success");
     refreshAllViews();
   });
 }
@@ -1389,21 +1413,30 @@ function initDirectory() {
       return showToast(`Update Blocked: ${targetClass} (${targetSection}) ko abhi koi teacher assign nahi hoa!`, "danger");
     }
 
-    const bFormNumber = formatBFormDigits($("editBFormNumber").value);
-    if (!/^\d{5}-\d{7}-\d{1}$/.test(bFormNumber)) {
-      return showToast("B-Form format 00000-0000000-0 hona chahiye.", "danger");
-    }
-    if (db.students.some((s) => s.id !== id && s.bFormNumber === bFormNumber)) {
-      return showToast("Yeh B-Form kisi aur student ke paas registered hai!", "danger");
+    const rawBForm = ($("editBFormNumber").value || "").trim();
+    const bFormNumber = rawBForm ? formatBFormDigits(rawBForm) : "";
+    if (bFormNumber) {
+      if (!/^\d{5}-\d{7}-\d{1}$/.test(bFormNumber)) {
+        return showToast("B-Form format 00000-0000000-0 hona chahiye.", "danger");
+      }
+      if (db.students.some((s) => s.id !== id && s.bFormNumber === bFormNumber)) {
+        return showToast("Yeh B-Form kisi aur student ke paas registered hai!", "danger");
+      }
     }
 
-    std.fullName = $("editFullName").value.trim();
-    std.fatherName = $("editFatherName").value.trim();
-    std.rollNumber = $("editRollNumber").value.trim();
+    const rawPhone = ($("editPhone").value || "").trim();
+    const phone = rawPhone ? formatPhoneDigits(rawPhone) : "";
+    if (phone && !/^\d{4}-\d{7}$/.test(phone)) {
+      return showToast("Contact number 11 digits (0300-0000000) hona chahiye.", "danger");
+    }
+
+    std.fullName = $("editFullName").value.trim() || "-";
+    std.fatherName = $("editFatherName").value.trim() || "-";
+    std.rollNumber = $("editRollNumber").value.trim() || "-";
     std.class = targetClass;
     std.section = targetSection;
     std.dob = $("editDob").value;
-    std.phone = $("editPhone").value.trim();
+    std.phone = phone || "-";
     std.bFormNumber = bFormNumber;
 
     const file = $("editBFormFile")?.files?.[0];
@@ -1454,11 +1487,11 @@ function renderDirectory() {
       s.fatherName.toLowerCase().includes(q) ||
       s.rollNumber.toLowerCase().includes(q) ||
       s.class.toLowerCase().includes(q) ||
-      s.bFormNumber.includes(q);
+      (s.bFormNumber || "").includes(q);
     if (!matchText) return false;
 
     const { years } = calcAgeDetails(s.dob);
-    if (ageFilter === "under4") return years < 4;
+    if (ageFilter === "under4") return s.dob && years < 4;
     if (ageFilter === "4to6") return years >= 4 && years <= 6;
     if (ageFilter === "7to10") return years >= 7 && years <= 10;
     if (ageFilter === "above10") return years >= 11;
@@ -1466,7 +1499,7 @@ function renderDirectory() {
   });
 
   list.forEach((s) => {
-    if (calcAgeDetails(s.dob).years < 4) under4Count++;
+    if (s.dob && calcAgeDetails(s.dob).years < 4) under4Count++;
   });
 
   if ($("dirTotalCountBadge")) {
@@ -1489,10 +1522,12 @@ function renderDirectory() {
   tbody.innerHTML = list
     .map((s) => {
       const age = calcAgeDetails(s.dob);
-      const isUnder4 = age.years < 4;
-      const ageCheckBadge = isUnder4
-        ? `<span class="badge bg-danger ms-1" title="Age 4 saal se kam hai"><i class="bi bi-exclamation-circle-fill"></i> &lt;4 yrs</span>`
-        : `<span class="badge bg-success bg-opacity-75 ms-1" title="Eligible Age (4+ yrs)"><i class="bi bi-check-lg"></i></span>`;
+      const isUnder4 = s.dob && age.years < 4;
+      const ageCheckBadge = !s.dob
+        ? ""
+        : isUnder4
+          ? `<span class="badge bg-danger ms-1" title="Age 4 saal se kam hai"><i class="bi bi-exclamation-circle-fill"></i> &lt;4 yrs</span>`
+          : `<span class="badge bg-success bg-opacity-75 ms-1" title="Eligible Age (4+ yrs)"><i class="bi bi-check-lg"></i></span>`;
 
       const docBtn = s.bFormDoc
         ? `<button class="btn btn-sm btn-outline-info btn-view-bform" data-id="${esc(s.id)}" title="View B-Form"><i class="bi bi-file-earmark-image"></i> View</button>`
@@ -1507,11 +1542,11 @@ function renderDirectory() {
             <span class="${isUnder4 ? "text-warning fw-bold" : ""}">${esc(age.text)}</span>
             ${ageCheckBadge}
           </div>
-          <small class="text-secondary">${esc(s.dob)}</small>
+          <small class="text-secondary">${esc(s.dob || "-")}</small>
         </td>
         <td>${esc(s.class)} (${esc(s.section)})</td>
         <td>${esc(s.phone)}</td>
-        <td><div class="small fw-semibold">${esc(s.bFormNumber)}</div>${docBtn}</td>
+        <td><div class="small fw-semibold">${esc(s.bFormNumber || "-")}</div>${docBtn}</td>
         <td class="text-nowrap">
           <button class="btn btn-sm btn-outline-warning btn-edit-std me-1" data-id="${esc(s.id)}" title="Edit"><i class="bi bi-pencil-square"></i></button>
           <button class="btn btn-sm btn-outline-danger btn-del-std" data-id="${esc(s.id)}" title="Delete"><i class="bi bi-trash"></i></button>
@@ -1522,7 +1557,7 @@ function renderDirectory() {
 }
 
 function openBFormViewer(std) {
-  $("viewBFormTitle").textContent = `B-Form: ${std.fullName} (${std.bFormNumber})`;
+  $("viewBFormTitle").textContent = `B-Form: ${std.fullName} (${std.bFormNumber || "-"})`;
   const body = $("viewBFormBody");
   currentBFormData = { url: std.bFormDoc, name: `${std.fullName}_BForm` };
 
@@ -1537,16 +1572,16 @@ function openBFormViewer(std) {
 function openEditStudentModal(std) {
   const teacher = getActiveTeacher();
   $("editStudentId").value = std.id;
-  $("editFullName").value = std.fullName;
-  $("editFatherName").value = std.fatherName;
-  $("editRollNumber").value = std.rollNumber;
+  $("editFullName").value = std.fullName === "-" ? "" : std.fullName;
+  $("editFatherName").value = std.fatherName === "-" ? "" : std.fatherName;
+  $("editRollNumber").value = std.rollNumber === "-" ? "" : std.rollNumber;
   $("editClass").value = std.class;
   $("editSection").value = std.section;
   $("editClass").disabled = !!teacher;
   $("editSection").disabled = !!teacher;
-  $("editDob").value = std.dob;
-  $("editPhone").value = std.phone;
-  $("editBFormNumber").value = std.bFormNumber;
+  $("editDob").value = std.dob || "";
+  $("editPhone").value = std.phone === "-" ? "" : formatPhoneDigits(std.phone);
+  $("editBFormNumber").value = std.bFormNumber || "";
   $("editBFormFile").value = "";
   $("currentBFormStatus").textContent = std.bFormDoc
     ? "B-Form file pehle se uploaded hai (nayi file select karne par replace hogi)."
@@ -2016,7 +2051,7 @@ function refreshMarksStudentList() {
 }
 
 function getSubjectsForClass(cls) {
-  if (["Nursery", "Prep"].includes(cls)) return PUNJAB_SUBJECTS.early;
+  if (["ECE", "Nursery", "Prep"].includes(cls)) return PUNJAB_SUBJECTS.early;
   if (["Class 1", "Class 2", "Class 3", "Class 4", "Class 5"].includes(cls)) return PUNJAB_SUBJECTS.primary;
   if (["Class 6", "Class 7", "Class 8"].includes(cls)) return PUNJAB_SUBJECTS.middle;
   return PUNJAB_SUBJECTS.high;
@@ -2077,12 +2112,10 @@ function renderSelectedStudentMarks() {
 
   $("mkSelectedStudentInfo").textContent = `${std.fullName} — ${std.class} (${std.section}) | Teacher: ${autoTeacher} | ${term}`;
 
-  // Sirf ISI selected student (aur usi account/class) ke entered subjects dropdown se hatenge
   const enteredNames = entries
     .filter((m) => !editingSubjectName || m.subject.toLowerCase() !== editingSubjectName.toLowerCase())
     .map((m) => m.subject.toLowerCase());
 
-  // Teacher ho to strictly teacher ki assignedClass ke subjects, warna student ki class ke subjects
   const targetClassForSubjects = activeTeacher ? activeTeacher.assignedClass : std.class;
   const boardSubs = getSubjectsForClass(targetClassForSubjects);
   const remaining = boardSubs.filter((sub) => !enteredNames.includes(sub.toLowerCase()));
@@ -2654,6 +2687,12 @@ function initTeacherManagement() {
       return showToast("PIN sirf 4 digits ka hona chahiye.", "danger");
     }
 
+    const rawPhone = (fd.get("phone") || "").trim();
+    const phone = rawPhone ? formatPhoneDigits(rawPhone) : "";
+    if (phone && !/^\d{4}-\d{7}$/.test(phone)) {
+      return showToast("Phone number 11 digits (0300-0000000) hona chahiye.", "danger");
+    }
+
     db.teachers.push({
       id: "tch_" + Date.now(),
       name: fd.get("name").trim(),
@@ -2662,7 +2701,7 @@ function initTeacherManagement() {
       assignedClass: fd.get("assignedClass"),
       assignedSection: fd.get("assignedSection"),
       pin,
-      phone: fd.get("phone").trim(),
+      phone,
       email: fd.get("email").trim(),
       deviceId: ""
     });
@@ -2723,6 +2762,12 @@ function initTeacherManagement() {
     const pin = $("editTPin").value.trim();
     if (!/^\d{4}$/.test(pin)) return showToast("PIN 4 digits ka hona chahiye.", "danger");
 
+    const rawPhone = ($("editTPhone").value || "").trim();
+    const phone = rawPhone ? formatPhoneDigits(rawPhone) : "";
+    if (phone && !/^\d{4}-\d{7}$/.test(phone)) {
+      return showToast("Phone number 11 digits (0300-0000000) hona chahiye.", "danger");
+    }
+
     const newCls = $("editTClass").value;
     const newSec = $("editTSection").value;
 
@@ -2746,7 +2791,7 @@ function initTeacherManagement() {
     t.assignedClass = newCls;
     t.assignedSection = newSec;
     t.pin = pin;
-    t.phone = $("editTPhone").value.trim();
+    t.phone = phone;
     t.email = $("editTEmail").value.trim();
 
     saveDB();
@@ -2877,7 +2922,7 @@ function openEditTeacherModal(t) {
   $("editTClass").value = t.assignedClass;
   $("editTSection").value = t.assignedSection;
   $("editTPin").value = t.pin;
-  $("editTPhone").value = t.phone || "";
+  $("editTPhone").value = formatPhoneDigits(t.phone || "");
   $("editTEmail").value = t.email || "";
   new bootstrap.Modal($("editTeacherModal")).show();
 }
